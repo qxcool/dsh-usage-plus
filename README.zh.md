@@ -10,6 +10,7 @@
 
 - 自动复用 DSH 已配置模型的凭据，查询 DeepSeek、Moonshot（国内/国际）、Kimi Coding、Anthropic Claude Pro/Max、GLM Coding Plan（国内/国际）、OpenCode Go、MiniMax（国内/国际）、Codex/ChatGPT、GitHub Copilot、OpenRouter、Vercel AI Gateway、SiliconFlow（国内/国际）、ZenMux 与 NanoGPT 的官方余额/额度。
 - 对没有内置适配器的路由，按 baseURL 自动探测**通用网关余额接口**：One API 计费、New API 额度与 OpenAI 兼容 `/credits`；识别成功即默认显示（带 `通用网关` 徽标），识别失败静默并在 30 分钟后重试。
+- **一键预填自定义额度源**：编辑器提供「从当前模型预填」，用当前路由的 id、显示名、baseURL、主机名与凭据变量名生成一行，只需补全接口路径。
 - 在 `conversation.composer.dock`（与官方轮次 / Token / ContextMeter 同行）显示当前模型的真实 5 小时、每周、每月额度；服务端没有返回官方额度窗口时完全不显示。
 - 插件页每个数字都带口径徽标（`全设备` / `账号级` / `本会话`），设备级合计不会被误读成会话级数字。
 - 额度条按「每个会话选择的模型」解析：读取该会话 `modelSelection` 投影（composer 模型位 / `/model` 切换立即生效）。尚未产生会话选择时才回退到宿主当前路由；**会话已选中模型时绝不再串到其它会话或全局套餐**。

@@ -1140,6 +1140,9 @@ export class UsageService {
       alerts = []
     }
     const baseURL = this.current.provider !== undefined ? this.piAiProfile(this.current.provider)?.baseURL : undefined
+    // An environment-variable *name* (plain config, not a secret): the client's
+    // custom-plan editor prefills `tokenEnv` from it.
+    const apiKeyEnv = this.current.provider !== undefined ? this.piAiProfile(this.current.provider)?.apiKeyEnv : undefined
     const platform = this.platformView === undefined ? undefined : this.enrichPlatformView(this.platformView)
     const costEstimate = this.options.costEstimateEnabled === true && this.priceBook !== undefined
       ? estimateUsd(usage.range, this.priceBook)
@@ -1157,6 +1160,7 @@ export class UsageService {
       current: {
         ...this.current,
         ...(typeof baseURL === 'string' && baseURL.trim() !== '' ? { baseURL: baseURL.trim() } : {}),
+        ...(typeof apiKeyEnv === 'string' && apiKeyEnv.trim() !== '' ? { apiKeyEnv: apiKeyEnv.trim() } : {}),
       },
       externalCredentials,
       usage: {

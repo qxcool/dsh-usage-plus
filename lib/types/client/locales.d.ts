@@ -259,6 +259,8 @@ export declare const zh: {
     'usage.config.customPlans.entryN': string;
     'usage.config.customPlans.remove': string;
     'usage.config.customPlans.add': string;
+    'usage.config.customPlans.prefill': string;
+    'usage.config.customPlans.prefillHint': string;
     'usage.config.customPlans.id': string;
     'usage.config.customPlans.name': string;
     'usage.config.customPlans.namePlaceholder': string;

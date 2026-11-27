@@ -167,7 +167,7 @@ describe('VersionChecker', () => {
   })
 
   it('carries the package.json version via self-reference in this checkout', () => {
-    expect(readPackageVersion()).toBe('0.8.0')
+    expect(readPackageVersion()).toBe('0.8.1')
   })
 })
 

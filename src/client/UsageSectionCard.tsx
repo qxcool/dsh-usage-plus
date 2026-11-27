@@ -13,7 +13,7 @@
 
 import { memo, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import type { UsageStoreInstance } from './usage-store.ts'
-import { CustomPlanEditor } from './CustomPlanEditor.tsx'
+import { CustomPlanEditor, type CustomPlanPrefill } from './CustomPlanEditor.tsx'
 import { formatPlanReset, friendlyCustomPlanError, friendlyProbeError, isCpamcLoopbackUrl, t } from './locales.ts'
 import { PlanUsageStrip } from './PlanUsageStrip.tsx'
 import { RELEASES_URL, useUpdateAvailable } from './update-check.ts'
@@ -1715,6 +1715,8 @@ function SettingsRow(props: {
   planPromoteSupported?: boolean
   /** Rejected custom-plan config fields reported by the Host. */
   customPlanErrors?: UsageCustomPlanError[]
+  /** Current-model starter values for the custom-plan editor's prefill button. */
+  customPlanPrefill?: CustomPlanPrefill
   providers?: ProviderSnapshotView[]
   credentials?: ExternalCredentialStatus
   setCredential: UsageSectionProps['setCredential']
@@ -2129,6 +2131,7 @@ function SettingsRow(props: {
                 value={draft.customPlans}
                 disabled={disabled || saving}
                 onChange={(next) => edit('customPlans', next)}
+                prefill={props.customPlanPrefill}
               />
               {customPlanErrors.length > 0 && (
                 <div className={styles.settingWarn} data-dsh-part="custom-plan-errors">
@@ -2558,6 +2561,29 @@ export function UsageSectionCard(props: UsageSectionProps): ReactNode {
   const cpamcPlans = planProviders.filter((provider) => provider.source === 'cpamc')
   const volcanoPlans = planProviders.filter((provider) => provider.source === 'volcano')
 
+  // One-click custom-plan prefill: derive starter values from the current
+  // route's wire facts (baseURL hostname, apiKeyEnv name). Only offered when
+  // the Host exposed a baseURL for the route.
+  const customPlanPrefill = (() => {
+    if (current.provider === undefined) return undefined
+    const baseURL = typeof current.baseURL === 'string' ? current.baseURL.trim() : ''
+    if (baseURL === '') return undefined
+    let hostname = ''
+    try {
+      hostname = new URL(baseURL).hostname
+    } catch {
+      return undefined
+    }
+    const displayName = snapshot.providers.find((provider) => provider.provider === current.provider)?.displayName
+    return {
+      id: current.provider,
+      name: displayName ?? current.provider,
+      url: `${baseURL.replace(/\/+$/, '')}/`,
+      allowedHosts: hostname,
+      tokenEnv: typeof current.apiKeyEnv === 'string' ? current.apiKeyEnv : '',
+    } satisfies CustomPlanPrefill
+  })()
+
   // ---- overview instruments -----------------------------------------
   const days = snapshot.usage.days
   const todayTotals = snapshot.usage.today.totals
@@ -2731,6 +2757,7 @@ export function UsageSectionCard(props: UsageSectionProps): ReactNode {
           customPlansSupported={customPlansSupported}
           planPromoteSupported={planPromoteSupported}
           customPlanErrors={snapshot.customPlanErrors}
+            customPlanPrefill={customPlanPrefill}
             providers={snapshot.providers}
             credentials={snapshot.externalCredentials}
             setCredential={setCredential}

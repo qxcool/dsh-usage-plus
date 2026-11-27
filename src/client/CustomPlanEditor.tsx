@@ -17,6 +17,24 @@ import styles from './usage.module.css'
 /** Edit mode for the custom-plan setting. */
 type EditorMode = 'form' | 'json'
 
+/**
+ * One-click prefill derived from the session's current model route: the
+ * custom-plan row starts from the route's id, display name, base URL, hostname
+ * and credential env-var name, so the user only completes the endpoint path.
+ */
+export interface CustomPlanPrefill {
+  /** Route id (defaults the entry `id`). */
+  id: string
+  /** Route display name (defaults the entry `name`). */
+  name: string
+  /** The route's configured base URL (the user appends the endpoint path). */
+  url: string
+  /** Hostname of the base URL (defaults `allowedHosts`). */
+  allowedHosts: string
+  /** The route's `apiKeyEnv` name (defaults `tokenEnv`); may be empty. */
+  tokenEnv: string
+}
+
 /** One labelled field row in the form. */
 function Field(props: {
   label: string
@@ -87,8 +105,10 @@ export function CustomPlanEditor(props: {
   value: string
   disabled: boolean
   onChange: (next: string) => void
+  /** Current-model derived starter values; the button renders only when set. */
+  prefill?: CustomPlanPrefill
 }): ReactNode {
-  const { value, disabled, onChange } = props
+  const { value, disabled, onChange, prefill } = props
   const parsed = parseCustomPlanRows(value)
   const [mode, setMode] = useState<EditorMode>(() => (parsed.error === undefined ? 'form' : 'json'))
   // Keep the view stable while the user edits JSON that is momentarily invalid:
@@ -111,6 +131,24 @@ export function CustomPlanEditor(props: {
   }
   const addRow = (): void => {
     writeRows([...rows, { raw: {}, id: '', name: '', url: '', allowedHosts: '', tokenEnv: '', headersText: '' }])
+  }
+  // One click starts from the current model route; a row for that route id
+  // already present is a no-op so the button never creates duplicates.
+  const prefillFromCurrent = (): void => {
+    if (prefill === undefined) return
+    if (rows.some((row) => row.id.trim() === prefill.id)) return
+    writeRows([
+      ...rows,
+      {
+        raw: {},
+        id: prefill.id,
+        name: prefill.name,
+        url: prefill.url,
+        allowedHosts: prefill.allowedHosts,
+        tokenEnv: prefill.tokenEnv,
+        headersText: '',
+      },
+    ])
   }
 
   return (
@@ -230,6 +268,18 @@ export function CustomPlanEditor(props: {
             <button type="button" className={styles.refreshBtn} disabled={disabled} onClick={addRow} data-dsh-part="custom-plan-add">
               {t('usage.config.customPlans.add')}
             </button>
+            {prefill !== undefined && (
+              <button
+                type="button"
+                className={styles.refreshBtn}
+                disabled={disabled}
+                onClick={prefillFromCurrent}
+                data-dsh-part="custom-plan-prefill"
+                title={t('usage.config.customPlans.prefillHint', { id: prefill.id })}
+              >
+                {t('usage.config.customPlans.prefill')}
+              </button>
+            )}
           </div>
           <span className={styles.settingHint}>{t('usage.config.customPlansFormHint')}</span>
         </>

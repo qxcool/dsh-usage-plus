@@ -307,6 +307,12 @@ export interface UsageOverviewView {
      * is a custom route name.
      */
     baseURL?: string
+    /**
+     * The pi-ai profile's `apiKeyEnv` for the current route — an environment
+     * variable *name*, never a secret value. The custom-plan editor uses it
+     * to prefill `tokenEnv`.
+     */
+    apiKeyEnv?: string
   }
   /**
    * Configured/missing flags for CPAMC + Volcano secrets. Optional so an
