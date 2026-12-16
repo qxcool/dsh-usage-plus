@@ -8,7 +8,7 @@
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
-import type {} from '@deepseek-ai/dsh-client-ui-slots'
+import type {} from '@deepseek-ai/dsh-client-ui-slots/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 // Types-only: merges the Plugins-page slot contract (`plugins.bundle.config` and
 // its `PluginConfigViewProps` owner props) into SlotMap.
@@ -130,7 +130,7 @@ export type { UsageSettings }
 // detail slots) come from the installed
 // `@deepseek-ai/dsh-client-ui-plugin-manager/client` type import above, so this
 // file declares only the missing dock slot.
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface SlotMap {
     /**
      * Composer bottom dock — below the input card, beside official StatsPills

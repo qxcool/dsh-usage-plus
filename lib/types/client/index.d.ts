@@ -20,7 +20,7 @@ export declare const inject: string[];
 export type { UsageSectionProps, UsageSectionFace } from './UsageSectionCard.tsx';
 export type { UsageUiState } from './usage-store.ts';
 export type { UsageSettings };
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
     interface SlotMap {
         /**
          * Composer bottom dock — below the input card, beside official StatsPills

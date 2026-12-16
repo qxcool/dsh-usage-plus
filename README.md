@@ -2,7 +2,7 @@
 
 [中文](README.zh.md) | English
 
-Independent DSH usage and official Plan-quota plugin (Host + Web UI). Requires DSH `>= 0.2.2-rc.3 < 0.3.0` and, for CLI/development, Node `>= 24.9.0`; older DSH releases are not supported. Optional UI surfaces activate only when the running DSH exposes the required capabilities.
+Independent DSH usage and official Plan-quota plugin (Host + Web UI). Requires DSH `^0.3.0-rc.2` and, for CLI/development, Node `^24.22.3 || >=26.13.1`; older DSH releases are not supported. Optional UI surfaces activate only when the running DSH exposes the required capabilities.
 
 [![dsh.pub registry status](https://dsh.pub/api/badges/qxcool/dsh-usage-plus.svg)](https://dsh.pub/en/plugins/dsh-usage-plus/)
 
@@ -122,7 +122,7 @@ dsh plugin --profile desktop add github:qxcool/dsh-usage-plus
 # dsh plugin --profile desktop add ./
 ```
 
-The GitHub form installs the committed `lib/` artifacts in this repository. The npm package may lag behind the GitHub release, so prefer the GitHub form when you want the current version. DSH `0.2.2-rc.3` or newer (below `0.3.0`) is required.
+The GitHub form installs the committed `lib/` artifacts in this repository. The npm package may lag behind the GitHub release, so prefer the GitHub form when you want the current version. DSH `0.3.0-rc.2` or newer (below `0.4.0`) is required.
 
 The package ships its own bundle patch (`id: usage-plus`, `name: dsh-usage-plus`).
 If the older `@linxin666/dsh-usage` / `web-ui-usage` row is also present, disable it
@@ -226,7 +226,7 @@ This endpoint is the console's **internal, undocumented** API. It is best-effort
 
 ## Known Limitations
 
-- Requires DSH `>= 0.2.2-rc.3 < 0.3.0`. Missing optional surfaces (`configForms`, `plugins.bundle.config`, `conversation.composer.dock`) are treated as unavailable capabilities instead of a startup failure.
+- Requires DSH `^0.3.0-rc.2`. Missing optional surfaces (`configForms`, `plugins.bundle.config`, `conversation.composer.dock`) are treated as unavailable capabilities instead of a startup failure.
 - Historical backfill runs only when the ledger is empty and the composition mounts `sessionQuery`; an existing ledger is never re-counted.
 - A fork's inherited event prefix is skipped during backfill (`inheritedEventCount` from `readSession`, falling back to events older than the fork's `createdAt`); the skipped count is shown in the data-health card.
 - Custom quota sources read their secrets from **host environment variables only** (`tokenEnv` / ``), so values must be exported to the DSH process environment rather than saved in a settings field.

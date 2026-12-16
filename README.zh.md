@@ -2,7 +2,7 @@
 
 [English](README.md) | 中文
 
-独立的 DSH 用量与官方 Plan 额度插件（Host + Web UI）。要求 DSH `>= 0.2.2-rc.3 < 0.3.0`；CLI / 开发环境要求 Node `>= 24.9.0`，不支持更旧的 DSH。可选界面仅在运行中的 DSH 提供相应能力时启用。
+独立的 DSH 用量与官方 Plan 额度插件（Host + Web UI）。要求 DSH `^0.3.0-rc.2`；CLI / 开发环境要求 Node `^24.22.3 || >=26.13.1`，不支持更旧的 DSH。可选界面仅在运行中的 DSH 提供相应能力时启用。
 
 [![dsh.pub 收录状态](https://dsh.pub/api/badges/qxcool/dsh-usage-plus.svg)](https://dsh.pub/zh/plugins/dsh-usage-plus/)
 
@@ -125,7 +125,7 @@ dsh plugin --profile desktop add github:qxcool/dsh-usage-plus
 # dsh plugin --profile desktop add ./
 ```
 
-GitHub 形式安装的是本仓库已提交的 `lib/` 构建产物；npm 包可能落后于 GitHub 版本，需要最新版时优先用 GitHub 形式。要求 DSH `0.2.2-rc.3` 或更新（低于 `0.3.0`）。
+GitHub 形式安装的是本仓库已提交的 `lib/` 构建产物；npm 包可能落后于 GitHub 版本，需要最新版时优先用 GitHub 形式。要求 DSH `0.3.0-rc.2` 或更新（低于 `0.4.0`）。
 
 包内已自带 patch（`id: usage-plus`，`name: dsh-usage-plus`）。若 profile 里仍有旧的 `@linxin666/dsh-usage` / `web-ui-usage`，请在 profile 的 `cordis.patch.yml` 中将其 `disabled: true`，避免 UI 重复。
 
@@ -227,7 +227,7 @@ CPAMC（CLI Proxy API 管理端）用于读取 CPAMC 中已汇集的 **codex / k
 
 ## 已知限制（Known Limitations）
 
-- 要求 DSH `>= 0.2.2-rc.3 < 0.3.0`；缺少 `configForms`、`plugins.bundle.config` 或 `conversation.composer.dock` 等可选能力时自动跳过对应界面，不影响 DSH 启动。
+- 要求 DSH `^0.3.0-rc.2`；缺少 `configForms`、`plugins.bundle.config` 或 `conversation.composer.dock` 等可选能力时自动跳过对应界面，不影响 DSH 启动。
 - 历史回填仅在台账为空且宿主组合挂载 `sessionQuery` 时执行；已有台账不会被重复计数。
 - 回填会跳过 fork 继承的事件前缀（优先用 `readSession` 的 `inheritedEventCount`，缺省则跳过早于 fork `createdAt` 的事件），跳过数量会显示在数据健康卡。
 - 自定义额度源的密钥只从宿主环境变量读取（`tokenEnv` / `${env:NAME}`），因此需要导出到 DSH 进程环境中，而不是保存在设置字段里。
