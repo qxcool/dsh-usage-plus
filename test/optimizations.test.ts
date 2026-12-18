@@ -497,7 +497,7 @@ describe('revision-cached overview', () => {
       for (let index = 0; index < iterations; index += 1) await service.overviewPayload()
       const perCallMs = (performance.now() - start) / iterations
       // Generous CI bound: the warm path answers from the derived document cache
-      // plus a 2s health TTL (no ledger re-summarization, no fs reads); observed
+      // plus the poll-cycle TTL caches (no ledger re-summarization, no fs reads); observed
       // idle ~0.8-2.4ms/call, occasionally higher under a loaded CI worker.
       expect(perCallMs).toBeLessThan(50)
     } finally {

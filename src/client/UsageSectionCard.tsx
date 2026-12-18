@@ -15,7 +15,6 @@ import { memo, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore
 import type { UsageStoreInstance } from './usage-store.ts'
 import { CustomPlanEditor, type CustomPlanPrefill } from './CustomPlanEditor.tsx'
 import { formatPlanReset, friendlyCustomPlanError, friendlyProbeError, isCpamcLoopbackUrl, t } from './locales.ts'
-import { PlanUsageStrip } from './PlanUsageStrip.tsx'
 import { RELEASES_URL, useUpdateAvailable } from './update-check.ts'
 import styles from './usage.module.css'
 import { isDeepSeekProviderRoute } from '../core/adapters.ts'

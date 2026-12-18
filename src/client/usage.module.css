@@ -2011,13 +2011,6 @@
   min-width: 0;
 }
 
-/* A stacked setting: label above a control that spans the full column width. */
-.settingStack {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
 .settingLabel {
   font-size: 13px;
   color: inherit;

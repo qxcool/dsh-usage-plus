@@ -13,8 +13,6 @@ export declare const USAGE_RANGE_DAYS: readonly [7, 30, 90, 182];
 export type UsageRangeDays = (typeof USAGE_RANGE_DAYS)[number];
 /** Default window matches the Host default when `days` is omitted. */
 export declare const DEFAULT_USAGE_RANGE_DAYS: UsageRangeDays;
-/** Whether `value` is one of the supported windows. */
-export declare function isUsageRangeDays(value: unknown): value is UsageRangeDays;
 /** The overview request path for one window (the ETag is per variant). */
 export declare function overviewRequestPath(days: UsageRangeDays): string;
 /** The export download path for one window and format. */

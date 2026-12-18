@@ -60,13 +60,6 @@ interface SessionRecordLike {
   header?: { id?: string; createdAt?: number; isSeeded?: boolean }
 }
 
-/** One raw session event, as much as backfill reads. */
-interface SessionEventLike {
-  type: string
-  time: number
-  data?: unknown
-}
-
 /**
  * End of a session's fork-inherited seed prefix, whose events must not fold
  * again because the parent pass already folded them.

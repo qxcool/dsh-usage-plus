@@ -26,7 +26,7 @@ const BASE_OPTIONS: UsageServiceOptions = {
   volcanoAccessKeyEnv: 'VOLC_ACCESSKEY',
   volcanoSecretKeyEnv: 'VOLC_SECRETKEY',
   // These tests assert filesystem-derived health changes between immediate
-  // reads, so the production 2s filesystem-fact TTL is disabled here.
+  // reads, so the production poll-cycle filesystem-fact TTL is disabled here.
   healthCacheTtlMs: 0,
 }
 

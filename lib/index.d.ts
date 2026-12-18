@@ -96,8 +96,9 @@ interface UsageServiceOptions {
   /** Test seam: replace the official platform fetch. */
   platformFetcher?: (ctx: Context) => Promise<UsagePlatformView>;
   /**
-   * Filesystem-fact health cache TTL in ms. Default 2000; tests set 0 to make
-   * corrupt-file/backfill-status changes visible immediately.
+   * Filesystem-fact health cache TTL in ms. Default: one host poll cycle
+   * (min 5s); tests set 0 to make corrupt-file/backfill-status changes
+   * visible immediately.
    */
   healthCacheTtlMs?: number;
   cpamcEnabled: boolean;

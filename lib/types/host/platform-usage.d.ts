@@ -66,6 +66,8 @@ export interface PlatformToken {
     /** Origin the session belongs to, when the account service reports one. */
     origin?: string;
 }
+/** Best-effort typed service read: absent services resolve to undefined at runtime. */
+export declare function service<T>(ctx: Context, name: string): T | undefined;
 /**
  * Normalize the `/usage/cost` payload to sorted official day rows.
  *

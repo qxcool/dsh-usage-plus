@@ -18,13 +18,13 @@ import { adapterFor, adapterForRoute, dedupeProviderAliasRoutes, isDeepSeekProvi
 import { detectGatewayQuota, type GatewayDetection } from '../core/gateways.ts'
 import { estimateUsd, fetchPriceBook, isPriceBookFresh, loadPriceBook, savePriceBook, type PriceBook } from '../core/pricing-book.ts'
 import { CUSTOM_PLAN_LIMITS, customPlanSnapshot, describeCustomPlanError, parseCustomPlans, probeCustomPlan, type CustomPlanConfigError } from './custom-plans.ts'
-import { fetchPlatformUsage } from './platform-usage.ts'
+import { fetchPlatformUsage, service } from './platform-usage.ts'
 import type { BalanceParse, PlanParse } from '../core/adapters.ts'
 import { deepseekModelSpend, deepseekPeriodAt } from '../core/pricing.ts'
 import { createLedgerDocument, deserializeLedger, foldUsage, ledgerDayKeys, localDateKey, pruneLedger, summarizeLedgerUsage, totalTokens } from '../core/ledger.ts'
 import type { LedgerUsageSummary } from '../core/ledger.ts'
 import { currentPlanProvider } from '../core/plan-match.ts'
-import type { BalanceView, CredentialKind, ExternalCredentialStatus, ExternalCredentialTarget, PlanView, ProviderSnapshotState, ProviderSnapshotView, UsageAlert, UsageCostEstimate, UsageCustomPlanError, UsageDayDetail, UsageHealth, UsageLedgerDocument, UsageOverviewView, UsagePlatformView, UsageProviderSummary, UsageTokenTotals } from '../core/types.ts'
+import type { BalanceView, CredentialKind, ExternalCredentialStatus, ExternalCredentialTarget, PlanView, ProviderSnapshotState, ProviderSnapshotView, UsageAlert, UsageDayDetail, UsageHealth, UsageLedgerDocument, UsageOverviewView, UsagePlatformView, UsageProviderSummary, UsageTokenTotals } from '../core/types.ts'
 import { addTotals, emptyTotals } from '../core/types.ts'
 import { alertKey, evaluateAlerts } from './alerts.ts'
 import { probeCpamc, probeVolcano } from './external-sources.ts'
@@ -98,8 +98,9 @@ export interface UsageServiceOptions {
   /** Test seam: replace the official platform fetch. */
   platformFetcher?: (ctx: Context) => Promise<UsagePlatformView>
   /**
-   * Filesystem-fact health cache TTL in ms. Default 2000; tests set 0 to make
-   * corrupt-file/backfill-status changes visible immediately.
+   * Filesystem-fact health cache TTL in ms. Default: one host poll cycle
+   * (min 5s); tests set 0 to make corrupt-file/backfill-status changes
+   * visible immediately.
    */
   healthCacheTtlMs?: number
   cpamcEnabled: boolean
@@ -159,18 +160,13 @@ export const ALLOWED_RANGE_DAYS = [7, 30, 90, 182] as const
 /** How many daily rows the Codex-style heatmap receives (26 weeks). */
 const HEATMAP_DAYS = 182
 
-/** TTL for the provider route list: an llm-registry config scan, not data. */
-const ROUTE_CACHE_TTL_MS = 5_000
-
-/** TTL for the external credential flags: three credential-vault reads. */
-const CREDENTIAL_STATUS_TTL_MS = 5_000
-/** Data-health TTL: keeps stat/readdir/backfill reads off every warm poll. */
-const HEALTH_CACHE_TTL_MS = 2_000
+/**
+ * Floor for the config/credential/route/health caches: they refresh at most
+ * once per host poll cycle, so a browser poll between probe cycles answers
+ * from memory instead of re-reading the vault, config registry and disk.
+ */
+const MIN_CACHE_TTL_MS = 5_000
 const PLATFORM_TTL_MS = 120_000
-const PLATFORM_RETRY_MS = 60_000
-
-/** TTL for configEditor entry snapshots a document read depends on (baseURL). */
-const CONFIG_CACHE_TTL_MS = 5_000
 
 /** How many times one overview assembly retries when a mutation lands mid-await. */
 const OVERVIEW_ASSEMBLY_ATTEMPTS = 2
@@ -388,15 +384,6 @@ export function buildLedgerAnnouncement(input: { displayName: string; totals: Us
     amount: `今日 ${formatTokens(total)} tokens`,
     note: `${input.totals.calls} 次调用`,
     tone: 'ok',
-  }
-}
-
-/** Best-effort typed service read: absent services resolve to undefined at runtime. */
-function service<T>(ctx: Context, name: string): T | undefined {
-  try {
-    return (ctx as unknown as { get(name: string): unknown }).get(name) as T | undefined
-  } catch {
-    return undefined
   }
 }
 
@@ -653,7 +640,6 @@ export class UsageService {
   private platformInFlight: Promise<void> | undefined
   /** models.dev catalog used for USD reference estimates. */
   private priceBook: PriceBook | undefined
-  private priceBookFetchedAt = 0
   private priceBookInFlight: Promise<void> | undefined
 
   /**
@@ -723,8 +709,15 @@ export class UsageService {
     // the pet TTL. Invalidate once, then prune immediately on a shrink.
     this.bumpRevision()
     this.invalidateCredentialStatus()
+    this.routesCache = undefined
+    this.entryConfigCache.clear()
     this.healthCache = undefined
     this.pruneIfNeeded()
+  }
+
+  /** Short-TTL caches refresh at most once per host poll cycle (>= 5s). */
+  private cacheTtlMs(): number {
+    return Math.max(MIN_CACHE_TTL_MS, this.options.pollIntervalSec * 1_000)
   }
 
   /** Force one poll now (manual refresh route); joins an in-flight cycle. */
@@ -934,13 +927,11 @@ export class UsageService {
       if (this.priceBook === undefined) {
         if (this.options.priceBook !== undefined) {
           this.priceBook = this.options.priceBook
-          this.priceBookFetchedAt = this.options.priceBook.fetchedAt
         } else {
           const loaded = await loadPriceBook(this.persistDir)
           if (this.disposed) return
           if (loaded !== undefined) {
             this.priceBook = loaded
-            this.priceBookFetchedAt = loaded.fetchedAt
             this.bumpRevision()
           }
         }
@@ -949,7 +940,6 @@ export class UsageService {
       const fetched = await fetcher()
       if (this.disposed || fetched === undefined) return
       this.priceBook = fetched
-      this.priceBookFetchedAt = fetched.fetchedAt
       this.bumpRevision()
       void savePriceBook(this.persistDir, fetched)
     })()
@@ -1021,15 +1011,15 @@ export class UsageService {
     for (let attempt = 0; attempt < OVERVIEW_ASSEMBLY_ATTEMPTS; attempt += 1) {
       const revision = this.revision
       const dayKey = localDateKey(Date.now())
-      // The credential flags ride a short TTL; a changed value bumps the
-      // revision, and a fold/probe landing during the await is caught by the
-      // re-check below: never cache a document built on stale state.
-      const externalCredentials = await this.externalCredentialStatus()
-      // Health is refreshed behind a short TTL (file bytes / corrupt files /
-      // backfill state): a warm 10s poll must not stat/readdir/readFile on
-      // every request, while its volatile probe instants stay normalized out
-      // of the ETag.
-      const health = await this.currentHealth()
+      // Both caches ride the host poll cadence (a warm 10s poll must not read
+      // the vault, config registry or disk), and they are independent, so a
+      // cache miss waits for the slower one only. A fold/probe landing during
+      // the await is caught by the re-check below: never cache a document
+      // built on stale state.
+      const [externalCredentials, health] = await Promise.all([
+        this.externalCredentialStatus(),
+        this.currentHealth(),
+      ])
       if (this.revision !== revision || localDateKey(Date.now()) !== dayKey) continue
       const base = `${revision}|${dayKey}`
       if (this.overviewCache?.base !== base) this.overviewCache = { base, documents: new Map() }
@@ -1053,7 +1043,8 @@ export class UsageService {
     }
     // A fold or probe landed mid-await both times: answer with a consistent
     // document, but do not cache it under a moving revision.
-    const document = this.assembleOverview(this.usageSummary(rangeDays), await this.externalCredentialStatus(), await this.currentHealth())
+    const [externalCredentials, health] = await Promise.all([this.externalCredentialStatus(), this.currentHealth()])
+    const document = this.assembleOverview(this.usageSummary(rangeDays), externalCredentials, health)
     return { document, etag: jsonEtag(document) }
   }
 
@@ -1205,7 +1196,7 @@ export class UsageService {
    */
   private async currentHealth(): Promise<UsageHealth> {
     const now = Date.now()
-    const ttl = this.options.healthCacheTtlMs ?? HEALTH_CACHE_TTL_MS
+    const ttl = this.options.healthCacheTtlMs ?? this.cacheTtlMs()
     let cached = this.healthCache
     if (cached === undefined || now - cached.at >= ttl) {
       cached = { at: Date.now(), value: await this.buildHealthFacts() }
@@ -1233,20 +1224,12 @@ export class UsageService {
    */
   private async buildHealthFacts(): Promise<Omit<UsageHealth, 'probes'>> {
     try {
-      let bytes = 0
-      try {
-        bytes = (await stat(this.ledgerPath)).size
-      } catch {
-        bytes = 0
-      }
-      let corruptFiles: string[] = []
-      try {
-        corruptFiles = (await readdir(this.persistDir))
-          .filter((name) => name.startsWith('usage-ledger.json.corrupt-'))
-          .sort()
-      } catch {
-        corruptFiles = []
-      }
+      const [bytes, corruptFiles, state] = await Promise.all([
+        stat(this.ledgerPath).then((info) => info.size, () => 0),
+        readdir(this.persistDir)
+          .then((names) => names.filter((name) => name.startsWith('usage-ledger.json.corrupt-')).sort(), () => [] as string[]),
+        this.readBackfillState(),
+      ])
       const activeDays: string[] = []
       for (const dayKey of ledgerDayKeys(this.ledger)) {
         const day = this.ledger.days[dayKey]
@@ -1258,7 +1241,6 @@ export class UsageService {
           }
         }
       }
-      const state = await this.readBackfillState()
       return {
         storage: {
           label: DATA_DIR_LABEL,
@@ -1407,7 +1389,7 @@ export class UsageService {
   async externalCredentialStatus(): Promise<ExternalCredentialStatus> {
     const now = Date.now()
     const cached = this.credentialStatusCache
-    if (cached !== undefined && now - cached.at < CREDENTIAL_STATUS_TTL_MS) return cached.value
+    if (cached !== undefined && now - cached.at < this.cacheTtlMs()) return cached.value
     if (this.credentialStatusInFlight !== undefined) return this.credentialStatusInFlight
     const generation = this.credentialStatusGeneration
     let pending!: Promise<ExternalCredentialStatus>
@@ -1445,11 +1427,12 @@ export class UsageService {
 
   /** The live (uncached) credential-status read: three vault describes. */
   private async readExternalCredentialStatus(): Promise<ExternalCredentialStatus> {
-    return {
-      cpamc: await this.isEnvConfigured(this.options.cpamcManagementKeyEnv),
-      volcanoAk: await this.isEnvConfigured(this.options.volcanoAccessKeyEnv),
-      volcanoSk: await this.isEnvConfigured(this.options.volcanoSecretKeyEnv),
-    }
+    const [cpamc, volcanoAk, volcanoSk] = await Promise.all([
+      this.isEnvConfigured(this.options.cpamcManagementKeyEnv),
+      this.isEnvConfigured(this.options.volcanoAccessKeyEnv),
+      this.isEnvConfigured(this.options.volcanoSecretKeyEnv),
+    ])
+    return { cpamc, volcanoAk, volcanoSk }
   }
 
   private externalCredentialEnv(target: ExternalCredentialTarget): string {
@@ -1926,7 +1909,7 @@ export class UsageService {
   private listProviderRoutes(): ProviderRoute[] {
     const now = Date.now()
     const cached = this.routesCache
-    if (cached !== undefined && now - cached.at < ROUTE_CACHE_TTL_MS) return cached.routes
+    if (cached !== undefined && now - cached.at < this.cacheTtlMs()) return cached.routes
     const routes = this.readProviderRoutes()
     this.routesCache = { at: now, routes }
     // The first read has no document to invalidate yet; later changes do.
@@ -2287,7 +2270,7 @@ export class UsageService {
   private cachedEntryConfig(id: string): Record<string, unknown> | undefined {
     const now = Date.now()
     const cached = this.entryConfigCache.get(id)
-    if (cached !== undefined && now - cached.at < CONFIG_CACHE_TTL_MS) return cached.config
+    if (cached !== undefined && now - cached.at < this.cacheTtlMs()) return cached.config
     const config = readEntryConfig(this.ctx, id)
     this.entryConfigCache.set(id, { at: now, config })
     if (cached !== undefined && !configsEqual(cached.config, config)) this.bumpRevision()

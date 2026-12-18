@@ -50,8 +50,9 @@ export interface UsageServiceOptions {
     /** Test seam: replace the official platform fetch. */
     platformFetcher?: (ctx: Context) => Promise<UsagePlatformView>;
     /**
-     * Filesystem-fact health cache TTL in ms. Default 2000; tests set 0 to make
-     * corrupt-file/backfill-status changes visible immediately.
+     * Filesystem-fact health cache TTL in ms. Default: one host poll cycle
+     * (min 5s); tests set 0 to make corrupt-file/backfill-status changes
+     * visible immediately.
      */
     healthCacheTtlMs?: number;
     cpamcEnabled: boolean;
@@ -287,7 +288,6 @@ export declare class UsageService {
     private platformInFlight;
     /** models.dev catalog used for USD reference estimates. */
     private priceBook;
-    private priceBookFetchedAt;
     private priceBookInFlight;
     /**
      * @param ctx - host context.
@@ -307,6 +307,8 @@ export declare class UsageService {
     stop(): Promise<void>;
     /** Re-apply options live (settings change); retention shrink prunes now. */
     applyOptions(options: UsageServiceOptions): void;
+    /** Short-TTL caches refresh at most once per host poll cycle (>= 5s). */
+    private cacheTtlMs;
     /** Force one poll now (manual refresh route); joins an in-flight cycle. */
     refresh(): Promise<void>;
     /**

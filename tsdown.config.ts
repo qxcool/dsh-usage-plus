@@ -64,6 +64,7 @@ export default defineConfig([
     outDir: 'lib',
     format: 'esm',
     sourcemap: true,
+    minify: true,
     clean: false,
     fixedExtension: false,
     external: [/^@deepseek-ai\//, /^react(?:\/.*)?$/],
@@ -73,12 +74,13 @@ export default defineConfig([
     outDir: 'lib',
     format: 'cjs',
     sourcemap: false,
+    minify: true,
     clean: false,
     fixedExtension: false,
     // Do NOT let tsdown add `import './style.css'` to the bundle: the DSH
     // loader executes client bundles as classic scripts, where a top-level
     // `import` is a SyntaxError that prevents factory registration.
-    css: { inject: false },
+    css: { inject: false, minify: true },
     external: [/^@deepseek-ai\//, /^react(?:\/.*)?$/],
     plugins: [dshClientModuleLoader],
   },

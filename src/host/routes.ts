@@ -27,6 +27,19 @@ function requestQuery(req: IncomingMessage): URLSearchParams {
   }
 }
 
+/** Loopback fence (and optional method fence) shared by every API handler. */
+function allow(req: IncomingMessage, res: ServerResponse, method?: 'GET' | 'POST'): boolean {
+  if (!isLoopbackRequest(req)) {
+    writeJson(res, 403, { ok: false, error: 'forbidden: loopback-only' })
+    return false
+  }
+  if (method !== undefined && req.method !== method) {
+    writeJson(res, 405, { ok: false, error: 'method not allowed' })
+    return false
+  }
+  return true
+}
+
 /**
  * Whether an `If-None-Match` header names this ETag. Handles the list form,
  * weak validators (`W/"..."`), and the `*` wildcard.
@@ -58,10 +71,7 @@ export function makeUsageOverviewRoute(service: UsageService): WebRoute {
     kind: 'exact',
     path: USAGE_API_PREFIX + '/overview',
     handler: async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
-      if (!isLoopbackRequest(req)) {
-        writeJson(res, 403, { ok: false, error: 'forbidden: loopback-only' })
-        return
-      }
+      if (!allow(req, res)) return
       // `?days=` selects the trend window; absent keeps the historical 30-day
       // default, and anything outside the accepted set is a client error.
       const days = resolveRangeDays(requestQuery(req).get('days') ?? undefined)
@@ -97,14 +107,7 @@ export function makeUsageExportRoute(service: UsageService): WebRoute {
     kind: 'exact',
     path: USAGE_API_PREFIX + '/export',
     handler: async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
-      if (!isLoopbackRequest(req)) {
-        writeJson(res, 403, { ok: false, error: 'forbidden: loopback-only' })
-        return
-      }
-      if (req.method !== 'GET') {
-        writeJson(res, 405, { ok: false, error: 'method not allowed' })
-        return
-      }
+      if (!allow(req, res, 'GET')) return
       const query = requestQuery(req)
       const format = resolveExportFormat(query.get('format') ?? undefined)
       const days = resolveExportDays(query.get('days') ?? undefined)
@@ -138,14 +141,7 @@ export function makeUsageDayRoute(service: UsageService): WebRoute {
     kind: 'exact',
     path: USAGE_API_PREFIX + '/day',
     handler: async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
-      if (!isLoopbackRequest(req)) {
-        writeJson(res, 403, { ok: false, error: 'forbidden: loopback-only' })
-        return
-      }
-      if (req.method !== 'GET') {
-        writeJson(res, 405, { ok: false, error: 'method not allowed' })
-        return
-      }
+      if (!allow(req, res, 'GET')) return
       const date = requestQuery(req).get('date') ?? ''
       if (!DATE_KEY.test(date)) {
         writeJson(res, 400, { ok: false, error: 'invalid date' })
@@ -197,14 +193,7 @@ export function makeUsageTestRoute(service: UsageService): WebRoute {
     kind: 'exact',
     path: USAGE_API_PREFIX + '/test',
     handler: async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
-      if (!isLoopbackRequest(req)) {
-        writeJson(res, 403, { ok: false, error: 'forbidden: loopback-only' })
-        return
-      }
-      if (req.method !== 'POST') {
-        writeJson(res, 405, { ok: false, error: 'method not allowed' })
-        return
-      }
+      if (!allow(req, res, 'POST')) return
       const body = asJsonObject(await readJsonBody(req, { objectOnly: true, maxBytes: 64 * 1024 }))
       const target = body?.target === 'cpamc' || body?.target === 'volcano' || body?.target === 'custom' ? body.target : undefined
       const planId = target === 'custom' && typeof body?.id === 'string' && /^[a-z0-9][a-z0-9-]{0,31}$/.test(body.id) ? body.id : undefined
@@ -231,14 +220,7 @@ export function makeUsageRefreshRoute(service: UsageService): WebRoute {
     kind: 'exact',
     path: USAGE_API_PREFIX + '/refresh',
     handler: async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
-      if (!isLoopbackRequest(req)) {
-        writeJson(res, 403, { ok: false, error: 'forbidden: loopback-only' })
-        return
-      }
-      if (req.method !== 'POST') {
-        writeJson(res, 405, { ok: false, error: 'method not allowed' })
-        return
-      }
+      if (!allow(req, res, 'POST')) return
       try {
         await service.refresh()
       } catch (error) {
@@ -262,14 +244,7 @@ export function makeUsageVersionRoute(checker: VersionChecker): WebRoute {
     kind: 'exact',
     path: USAGE_API_PREFIX + '/version',
     handler: async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
-      if (!isLoopbackRequest(req)) {
-        writeJson(res, 403, { ok: false, error: 'forbidden: loopback-only' })
-        return
-      }
-      if (req.method !== 'GET') {
-        writeJson(res, 405, { ok: false, error: 'method not allowed' })
-        return
-      }
+      if (!allow(req, res, 'GET')) return
       try {
         const read = await checker.check()
         const current = checker.current() ?? null
@@ -301,14 +276,7 @@ export function makeUsageCredentialsRoute(service: UsageService): WebRoute {
     kind: 'exact',
     path: USAGE_API_PREFIX + '/credentials',
     handler: async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
-      if (!isLoopbackRequest(req)) {
-        writeJson(res, 403, { ok: false, error: 'forbidden: loopback-only' })
-        return
-      }
-      if (req.method !== 'POST') {
-        writeJson(res, 405, { ok: false, error: 'method not allowed' })
-        return
-      }
+      if (!allow(req, res, 'POST')) return
       const body = asJsonObject(await readJsonBody(req, { objectOnly: true, maxBytes: 8 * 1024 }))
       if (body === undefined) {
         writeJson(res, 400, { ok: false, error: 'invalid body' })
@@ -349,14 +317,7 @@ export function makeUsageClientDiagRoute(): WebRoute {
     kind: 'exact',
     path,
     handler: async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
-      if (!isLoopbackRequest(req)) {
-        writeJson(res, 403, { ok: false, error: 'forbidden: loopback-only' })
-        return
-      }
-      if (req.method !== 'POST') {
-        writeJson(res, 405, { ok: false, error: 'method not allowed' })
-        return
-      }
+      if (!allow(req, res, 'POST')) return
       const body = asJsonObject(await readJsonBody(req, { objectOnly: true, maxBytes: 2 * 1024 }))
       if (body === undefined) {
         writeJson(res, 400, { ok: false, error: 'invalid body' })

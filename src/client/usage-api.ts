@@ -17,11 +17,6 @@ export type UsageRangeDays = (typeof USAGE_RANGE_DAYS)[number]
 /** Default window matches the Host default when `days` is omitted. */
 export const DEFAULT_USAGE_RANGE_DAYS: UsageRangeDays = 30
 
-/** Whether `value` is one of the supported windows. */
-export function isUsageRangeDays(value: unknown): value is UsageRangeDays {
-  return typeof value === 'number' && (USAGE_RANGE_DAYS as readonly number[]).includes(value)
-}
-
 /** The overview request path for one window (the ETag is per variant). */
 export function overviewRequestPath(days: UsageRangeDays): string {
   return `/api/dsh-usage-plus/overview?days=${days}`

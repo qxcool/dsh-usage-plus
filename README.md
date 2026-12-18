@@ -243,10 +243,11 @@ This endpoint is the console's **internal, undocumented** API. It is best-effort
 ## Performance
 
 - **One shared poll loop.** The Plugins page and every composer strip share one in-flight overview read; burst triggers collapse into a trailing request, a manual refresh queues behind a read, and a hidden document pauses polling.
-- **Cached host overview.** The host rebuilds the overview at most once per data revision; health filesystem facts ride a 2s TTL. Warm reads answer `304 Not Modified` from a cached ETag without re-aggregating the retained ledger.
+- **Cached host overview.** The host rebuilds the overview at most once per data revision. Route, config, credential and health lookups ride one host poll cycle (minimum 5 s), so a 10 s browser poll between host cycles answers from memory without vault, config-registry or disk reads; warm reads answer `304 Not Modified` from a cached ETag without re-aggregating the retained ledger.
 - **One-pass aggregation.** The 26-week heatmap is built from one precomputed per-day table, and the all-time window skips the per-model rows the page never renders.
 - **Quiet, cheap UI updates.** Bars change without animating layout (width transitions removed), the alert stack collapses to one summary line, and repeated per-card scope chips are replaced by one scope line, so a 10s poll repaints less chrome.
 - **Off the critical path.** The official platform read (2 min TTL) and the models.dev catalog (24h cache) refresh in the background and never delay a poll cycle; the per-day drill-down is a separate loopback route that reads one ledger day instead of re-aggregating a window.
+- **Smaller shipped bundles.** The host and client bundles (JS plus the injected CSS) are minified at build time, roughly halving the shipped JS size without changing runtime behavior.
 
 ## Development
 

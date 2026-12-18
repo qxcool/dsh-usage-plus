@@ -1,10 +1,6 @@
 /**
- * Shared JSON body/response helpers for the host route families: one strict
- * bounded body reader, one lenient bounded body reader, one JSON object
- * narrow, and one JSON writer. Previously these were copy-pasted across the
- * package route files (routes.ts, update-routes.ts, mobile-api.ts, and each
- * family's route module) with drifting contracts: body caps ranging 4 KiB to
- * 1 MiB and four distinct overflow behaviors (reject, undefined, null, throw).
+ * Shared JSON body/response helpers for the host route families: a bounded
+ * body reader, a JSON object narrow, and JSON/text writers/ETag.
  *
  * This file is maintained locally in dsh-usage-plus (the historical
  * scripts/sync-shared.mjs shared-source generator is not part of this repo).
@@ -22,24 +18,6 @@ const JSON_HEADERS = {
   'content-type': 'application/json; charset=utf-8',
   'referrer-policy': 'no-referrer',
 } satisfies OutgoingHttpHeaders
-
-/**
- * Strict bounded body reader: parse a request body of at most maxBytes as
- * JSON.
- * @throws 'body too large' past the cap, or the JSON.parse error for an
- *   invalid or empty payload.
- */
-export async function readBoundedJson(req: IncomingMessage, maxBytes: number): Promise<unknown> {
-  const chunks: Buffer[] = []
-  let size = 0
-  for await (const chunk of req) {
-    const buffer = chunk as Buffer
-    size += buffer.length
-    if (size > maxBytes) throw new Error('body too large')
-    chunks.push(buffer)
-  }
-  return JSON.parse(Buffer.concat(chunks).toString('utf8'))
-}
 
 /**
  * Lenient bounded body reader: parse a request body as JSON, or null on an

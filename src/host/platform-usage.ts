@@ -116,7 +116,7 @@ interface CredentialsService {
 }
 
 /** Best-effort typed service read: absent services resolve to undefined at runtime. */
-function service<T>(ctx: Context, name: string): T | undefined {
+export function service<T>(ctx: Context, name: string): T | undefined {
   try {
     return (ctx as unknown as { get(name: string): unknown }).get(name) as T | undefined
   } catch {
